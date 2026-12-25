@@ -2,6 +2,8 @@
 
 Async REST API with a web interface for creating and managing Dungeons & Dragons character sheets.
 
+[План развития и правила конструктора персонажей](docs/ROADMAP.md)
+
 ## Tech Stack
 
 - **FastAPI** — async web framework
