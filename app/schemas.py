@@ -1,6 +1,38 @@
-from pydantic import BaseModel, computed_field, field_validator, EmailStr
-from typing import Optional, Dict, Any, List
+from pydantic import (
+    AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StrictBool, StrictInt,
+    TypeAdapter, computed_field, field_validator,
+)
+from typing import Annotated, Optional, Dict, Any
 from .utils.level_table import calculate_level, calculate_proficiency_bonus
+
+def non_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Must not be blank")
+    return value
+
+
+NonBlank = Annotated[str, AfterValidator(non_blank)]
+PgInteger = Annotated[int, Field(ge=-(2**31), lt=2**31)]
+Experience = Annotated[PgInteger, Field(ge=0)]
+
+
+class SkillInput(BaseModel):
+    proficient: StrictBool = False
+    bonus: StrictInt = 0
+
+
+# Accept the legacy numeric bonus as well as a structured skill.
+skills_adapter = TypeAdapter(dict[str, SkillInput | StrictInt])
+
+
+def validate_details(details: dict) -> dict:
+    if "skills" in details:
+        skills_adapter.validate_python(details["skills"])
+    return details
+
+
+DetailsInput = Annotated[Dict[str, Any], AfterValidator(validate_details)]
+
 
 # юзер
 class UserBase(BaseModel):
@@ -8,14 +40,14 @@ class UserBase(BaseModel):
     email: EmailStr
 
 class UserCreate(UserBase):
-    password: str
+    username: NonBlank
+    password: NonBlank
 
 class User(UserBase):
     id: int
     is_active: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # персонаж основа
 class CharacterBase(BaseModel):
@@ -23,39 +55,49 @@ class CharacterBase(BaseModel):
     race: Optional[str] = None
     class_name: Optional[str] = None
     experience: int = 0
-    hp: int = 0
-    strength_score: int = 10
-    dexterity_score: int = 10
-    constitution_score: int = 10
-    intelligence_score: int = 10
-    wisdom_score: int = 10
-    charisma_score: int = 10
-    armour_class: int = 10
-    speed: int = 30
-    initiative: int = 0
+    hp: PgInteger = 0
+    strength_score: PgInteger = 10
+    dexterity_score: PgInteger = 10
+    constitution_score: PgInteger = 10
+    intelligence_score: PgInteger = 10
+    wisdom_score: PgInteger = 10
+    charisma_score: PgInteger = 10
+    armour_class: PgInteger = 10
+    speed: PgInteger = 30
+    initiative: PgInteger = 0
     inspiration: bool = False
-    details: Dict[str, Any] = {}
+    details: Dict[str, Any] = Field(default_factory=dict)
 
 class CharacterCreate(CharacterBase):
-    pass
+    name: NonBlank
+    experience: Experience = 0
+    details: DetailsInput = Field(default_factory=dict)
 
 class CharacterUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[NonBlank] = None
     race: Optional[str] = None
     class_name: Optional[str] = None
-    experience: Optional[int] = None
-    hp: Optional[int] = None
-    strength_score: Optional[int] = None
-    dexterity_score: Optional[int] = None
-    constitution_score: Optional[int] = None
-    intelligence_score: Optional[int] = None
-    wisdom_score: Optional[int] = None
-    charisma_score: Optional[int] = None
-    armour_class: Optional[int] = None
-    speed: Optional[int] = None
-    initiative: Optional[int] = None
+    experience: Optional[Experience] = None
+    hp: Optional[PgInteger] = None
+    strength_score: Optional[PgInteger] = None
+    dexterity_score: Optional[PgInteger] = None
+    constitution_score: Optional[PgInteger] = None
+    intelligence_score: Optional[PgInteger] = None
+    wisdom_score: Optional[PgInteger] = None
+    charisma_score: Optional[PgInteger] = None
+    armour_class: Optional[PgInteger] = None
+    speed: Optional[PgInteger] = None
+    initiative: Optional[PgInteger] = None
     inspiration: Optional[bool] = None
-    details: Optional[Dict[str, Any]] = None
+    details: Optional[DetailsInput] = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_invalid_nulls(cls, value, info):
+        # Omitted fields are left untouched. Only these two can be cleared.
+        if value is None and info.field_name not in {"race", "class_name"}:
+            raise ValueError("Field cannot be null")
+        return value
 
 class Character(CharacterBase):
     id: int
@@ -118,11 +160,7 @@ class Character(CharacterBase):
     @computed_field
     @property
     def passive_wisdom(self) -> int:
-        #пассивная мдр вычисление
-        wisdom_mod = self.wisdom_modifier
-        proficient = self.details.get("skills", {}).get("mindfulness", {}).get("proficient", False)
-        prof_bonus = self.proficiency_bonus if proficient else 0
-        return 10 + wisdom_mod + prof_bonus
+        return 10 + self.skill_bonuses["mindfulness"]
 
     @computed_field
     @property
@@ -172,5 +210,4 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     username: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

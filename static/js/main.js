@@ -107,12 +107,18 @@ if (document.getElementById('characters-list')) {
             characters.forEach(char => {
                 const card = document.createElement('div');
                 card.className = 'character-card';
-                card.innerHTML = `
-                    <h3>${char.name}</h3>
-                    <p>Раса: ${char.race || '—'}</p>
-                    <p>Класс: ${char.class_name || '—'}</p>
-                    <p>Уровень: ${char.level || '1'}</p>
-                `;
+                const title = document.createElement('h3');
+                title.textContent = char.name;
+                card.append(title);
+                for (const text of [
+                    `Раса: ${char.race || '—'}`,
+                    `Класс: ${char.class_name || '—'}`,
+                    `Уровень: ${char.level}`,
+                ]) {
+                    const line = document.createElement('p');
+                    line.textContent = text;
+                    card.append(line);
+                }
                 card.addEventListener('click', () => {
                     window.location.href = `/static/sheet.html?id=${char.id}`;
                 });
@@ -137,6 +143,13 @@ if (document.getElementById('sheet-image')) {
     const urlParams = new URLSearchParams(window.location.search);
     const characterId = urlParams.get('id');
     const isNew = !characterId;
+    const saveButton = document.getElementById('save-btn');
+    saveButton.disabled = !isNew;
+    let loadedDetails = {};
+
+    function readNumber(input, fallback) {
+        return Number.isNaN(input.valueAsNumber) ? fallback : input.valueAsNumber;
+    }
 
     // Элементы ввода
     const nameInput = document.getElementById('char-name');
@@ -159,12 +172,12 @@ if (document.getElementById('sheet-image')) {
 
     const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
     function recalcAll() {
-        const strength = parseInt(strengthInput.value) || 10;
-        const dexterity = parseInt(dexterityInput.value) || 10;
-        const constitution = parseInt(constitutionInput.value) || 10;
-        const intelligence = parseInt(intelligenceInput.value) || 10;
-        const wisdom = parseInt(wisdomInput.value) || 10;
-        const charisma = parseInt(charismaInput.value) || 10;
+        const strength = readNumber(strengthInput, 10);
+        const dexterity = readNumber(dexterityInput, 10);
+        const constitution = readNumber(constitutionInput, 10);
+        const intelligence = readNumber(intelligenceInput, 10);
+        const wisdom = readNumber(wisdomInput, 10);
+        const charisma = readNumber(charismaInput, 10);
 
         strengthMod.textContent = Math.floor((strength - 10) / 2);
         dexterityMod.textContent = Math.floor((dexterity - 10) / 2);
@@ -172,8 +185,6 @@ if (document.getElementById('sheet-image')) {
         intelligenceMod.textContent = Math.floor((intelligence - 10) / 2);
         wisdomMod.textContent = Math.floor((wisdom - 10) / 2);
         charismaMod.textContent = Math.floor((charisma - 10) / 2);
-        const wisMod = parseInt(wisdomMod.textContent) || 0;
-        passiveWisdomSpan.textContent = 10 + wisMod;
 
         const xp = parseInt(expInput.value) || 0;
         let level = 1;
@@ -182,9 +193,11 @@ if (document.getElementById('sheet-image')) {
         }
         levelInput.value = level;
 
-        recalcSkills();
+        const proficiency = 2 + Math.floor((level - 1) / 4);
+        document.getElementById('proficiency-bonus').value = proficiency;
+        recalcSkills(proficiency);
     }
-    function recalcSkills() {
+    function recalcSkills(proficiency) {
         const strMod = parseInt(strengthMod.textContent) || 0;
         const dexMod = parseInt(dexterityMod.textContent) || 0;
         const intMod = parseInt(intelligenceMod.textContent) || 0;
@@ -192,28 +205,31 @@ if (document.getElementById('sheet-image')) {
         const chaMod = parseInt(charismaMod.textContent) || 0;
 
         const skillsMap = {
-            'skill-athletics-value': strMod,
-            'skill-acrobatics-value': dexMod,
-            'skill-sleight-of-hand-value': dexMod,
-            'skill-stealth-value': dexMod,
-            'skill-arcana-value': intMod,
-            'skill-history-value': intMod,
-            'skill-investigation-value': intMod,
-            'skill-nature-value': intMod,
-            'skill-religion-value': intMod,
-            'skill-animal-value': wisMod,
-            'skill-insight-value': wisMod,
-            'skill-medicine-value': wisMod,
-            'skill-perception-value': wisMod,
-            'skill-survival-value': wisMod,
-            'skill-deception-value': chaMod,
-            'skill-intimidation-value': chaMod,
-            'skill-performance-value': chaMod,
-            'skill-persuasion-value': chaMod,
+            'skill-athletics-value': ['athletics', strMod],
+            'skill-acrobatics-value': ['acrobatics', dexMod],
+            'skill-sleight-of-hand-value': ['sleight_of_hand', dexMod],
+            'skill-stealth-value': ['reticence', dexMod],
+            'skill-arcana-value': ['magic', intMod],
+            'skill-history-value': ['history', intMod],
+            'skill-investigation-value': ['analysis', intMod],
+            'skill-nature-value': ['nature', intMod],
+            'skill-religion-value': ['religion', intMod],
+            'skill-animal-value': ['animal_care', wisMod],
+            'skill-insight-value': ['discernment', wisMod],
+            'skill-medicine-value': ['medicine', wisMod],
+            'skill-perception-value': ['mindfulness', wisMod],
+            'skill-survival-value': ['survival', wisMod],
+            'skill-deception-value': ['deception', chaMod],
+            'skill-intimidation-value': ['bullying', chaMod],
+            'skill-performance-value': ['performance', chaMod],
+            'skill-persuasion-value': ['persuasion', chaMod],
         };
-        for (const [id, value] of Object.entries(skillsMap)) {
-            const el = document.getElementById(id);
-            if (el) el.innerText = value;
+        for (const [id, [skill, modifier]] of Object.entries(skillsMap)) {
+            const info = loadedDetails.skills?.[skill];
+            const extra = typeof info === 'number' ? Math.trunc(info) : (info?.bonus ?? 0);
+            const value = modifier + (info?.proficient ? proficiency : 0) + extra;
+            document.getElementById(id).textContent = value;
+            if (skill === 'mindfulness') passiveWisdomSpan.textContent = 10 + value;
         }
     }
     [strengthInput, dexterityInput, constitutionInput, intelligenceInput, wisdomInput, charismaInput, expInput].forEach(input => {
@@ -227,16 +243,16 @@ if (document.getElementById('sheet-image')) {
             nameInput.value = data.name || '';
             classInput.value = data.class_name || '';
             expInput.value = data.experience || 0;
-            strengthInput.value = data.strength_score || 10;
-            dexterityInput.value = data.dexterity_score || 10;
-            constitutionInput.value = data.constitution_score || 10;
-            intelligenceInput.value = data.intelligence_score || 10;
-            wisdomInput.value = data.wisdom_score || 10;
-            charismaInput.value = data.charisma_score || 10;
+            strengthInput.value = data.strength_score ?? 10;
+            dexterityInput.value = data.dexterity_score ?? 10;
+            constitutionInput.value = data.constitution_score ?? 10;
+            intelligenceInput.value = data.intelligence_score ?? 10;
+            wisdomInput.value = data.wisdom_score ?? 10;
+            charismaInput.value = data.charisma_score ?? 10;
             if (document.getElementById('race')) document.getElementById('race').value = data.race || '';
             if (document.getElementById('current-hp')) document.getElementById('current-hp').value = data.hp || 0;
-            if (document.getElementById('armour-class')) document.getElementById('armour-class').value = data.armour_class || 10;
-            if (document.getElementById('speed')) document.getElementById('speed').value = data.speed || 30;
+            if (document.getElementById('armour-class')) document.getElementById('armour-class').value = data.armour_class ?? 10;
+            if (document.getElementById('speed')) document.getElementById('speed').value = data.speed ?? 30;
             if (document.getElementById('initiative')) document.getElementById('initiative').value = data.initiative || 0;
             if (document.getElementById('inspiration')) document.getElementById('inspiration').checked = data.inspiration || false;
 
@@ -264,58 +280,33 @@ if (document.getElementById('sheet-image')) {
                     if (document.getElementById('attack9')) document.getElementById('attack9').value = data.details.attacks[8] || '';
                     if (document.getElementById('text')) document.getElementById('text').value = data.details.attacks[9] || '';
                 }
-                if (data.skill_bonuses) {
-                    const skillsFromServer = {
-                        'skill-acrobatics-value': data.skill_bonuses.acrobatics,
-                        'skill-animal-value': data.skill_bonuses.animal_care,
-                        'skill-arcana-value': data.skill_bonuses.magic,
-                        'skill-athletics-value': data.skill_bonuses.athletics,
-                        'skill-deception-value': data.skill_bonuses.deception,
-                        'skill-history-value': data.skill_bonuses.history,
-                        'skill-insight-value': data.skill_bonuses.discernment,
-                        'skill-intimidation-value': data.skill_bonuses.bullying,
-                        'skill-investigation-value': data.skill_bonuses.analysis,
-                        'skill-medicine-value': data.skill_bonuses.medicine,
-                        'skill-nature-value': data.skill_bonuses.nature,
-                        'skill-perception-value': data.skill_bonuses.mindfulness,
-                        'skill-performance-value': data.skill_bonuses.performance,
-                        'skill-persuasion-value': data.skill_bonuses.persuasion,
-                        'skill-religion-value': data.skill_bonuses.religion,
-                        'skill-sleight-of-hand-value': data.skill_bonuses.sleight_of_hand,
-                        'skill-stealth-value': data.skill_bonuses.reticence,
-                        'skill-survival-value': data.skill_bonuses.survival,
-                    };
-                    for (const [id, value] of Object.entries(skillsFromServer)) {
-                        const el = document.getElementById(id);
-                        if (el) el.innerText = value || 0;
-                    }
-                } else {
-                    recalcSkills();
-                }
+                loadedDetails = data.details;
             }
             recalcAll();
+            saveButton.disabled = false;
         }).catch(err => {
             alert('Ошибка загрузки персонажа: ' + err.message);
         });
     }
-    document.getElementById('save-btn').addEventListener('click', async () => {
+    saveButton.addEventListener('click', async () => {
         const characterData = {
             name: nameInput.value,
             class_name: classInput.value || null,
             race: document.getElementById('race')?.value || null,
             experience: parseInt(expInput.value) || 0,
             hp: parseInt(document.getElementById('current-hp')?.value) || 0,
-            strength_score: parseInt(strengthInput.value) || 10,
-            dexterity_score: parseInt(dexterityInput.value) || 10,
-            constitution_score: parseInt(constitutionInput.value) || 10,
-            intelligence_score: parseInt(intelligenceInput.value) || 10,
-            wisdom_score: parseInt(wisdomInput.value) || 10,
-            charisma_score: parseInt(charismaInput.value) || 10,
-            armour_class: parseInt(document.getElementById('armour-class')?.value) || 10,
-            speed: parseInt(document.getElementById('speed')?.value) || 30,
+            strength_score: readNumber(strengthInput, 10),
+            dexterity_score: readNumber(dexterityInput, 10),
+            constitution_score: readNumber(constitutionInput, 10),
+            intelligence_score: readNumber(intelligenceInput, 10),
+            wisdom_score: readNumber(wisdomInput, 10),
+            charisma_score: readNumber(charismaInput, 10),
+            armour_class: readNumber(document.getElementById('armour-class'), 10),
+            speed: readNumber(document.getElementById('speed'), 30),
             initiative: parseInt(document.getElementById('initiative')?.value) || 0,
             inspiration: document.getElementById('inspiration')?.checked || false,
             details: {
+                ...loadedDetails,
                 alignment: document.getElementById('alignment')?.value || null,
                 player_name: document.getElementById('player-name')?.value || null,
                 personality_traits: document.getElementById('personality-traits')?.value || null,
@@ -338,11 +329,13 @@ if (document.getElementById('sheet-image')) {
                     document.getElementById('attack8')?.value || null,
                     document.getElementById('attack9')?.value || null,
                     document.getElementById('text')?.value || null,
+                    ...(loadedDetails.attacks?.slice(10) ?? []),
                 ],
             }
         };
 
         try {
+            saveButton.disabled = true;
             if (isNew) {
                 await apiRequest('/characters/', {
                     method: 'POST',
@@ -357,6 +350,7 @@ if (document.getElementById('sheet-image')) {
             alert('Сохранено!');
             window.location.href = '/static/dashboard.html';
         } catch (err) {
+            saveButton.disabled = false;
             alert('Ошибка сохранения: ' + err.message);
         }
     });

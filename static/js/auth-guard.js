@@ -6,6 +6,3 @@
         window.location.href = '/static/index.html';
     }
 })();
-if (protectedPages.includes(currentPage) && !token) {
-    window.location.href = '/static/index.html';
-}

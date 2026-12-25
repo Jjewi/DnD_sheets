@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from .. import schemas, crud, auth
@@ -8,8 +8,8 @@ router = APIRouter(prefix="/characters", tags=["characters"])
 
 @router.get("/", response_model=List[schemas.Character])
 async def read_characters(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0, le=2**31 - 1),
+    limit: int = Query(100, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: schemas.User = Depends(auth.get_current_active_user)
 ):
