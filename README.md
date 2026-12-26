@@ -10,8 +10,8 @@ Async REST API with a web interface for creating and managing Dungeons & Dragons
 - **PostgreSQL** — database
 - **SQLAlchemy** (async) — ORM
 - **Alembic** — database migrations
-- **JWT** — authentication (python-jose + bcrypt)
-- **Docker / docker-compose** — containerization
+- **JWT** — authentication (PyJWT, pwdlib, Argon2id)
+- **Docker Compose v2** — containerization
 
 ## Features
 
@@ -21,33 +21,50 @@ Async REST API with a web interface for creating and managing Dungeons & Dragons
 - Interactive API docs at `/docs` (Swagger UI)
 - Simple web interface served from `/`
 
-## Getting Started
+## Локальный запуск
 
-### Prerequisites
-
-- Docker
-- docker-compose
-
-### Run locally
+Для новой установки нужны Docker с Compose v2 и OpenSSL. Из корня проекта
+создайте закрытый файл окружения. Команда не перезапишет существующий `.env`.
 
 ```bash
-git clone https://github.com/Jjewi/DnD_sheets.git
-cd DnD_sheets
-cp .env.example .env    
-docker-compose up --build
+(umask 077; set -C; printf 'POSTGRES_PASSWORD=%s\nSECRET_KEY=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
+docker compose up --build
 ```
 
-App will be available at `http://localhost:8000`
-API docs at `http://localhost:8000/docs`
+Приложение доступно на http://127.0.0.1:8000, Swagger — на /docs.
+Контейнер приложения применяет миграции перед запуском одного экземпляра Uvicorn.
+PostgreSQL доступен внутри сети Compose. Для доступа к БД используйте
+`docker compose exec db psql -U postgres -d dnd_db`. pgAdmin исключён из сборки.
 
-## Environment Variables
+Если сборка идёт через корпоративный HTTPS-прокси, можно передать доверенные
+сертификаты Linux только на время установки зависимостей через BuildKit.
 
-| Variable | Description |
-|----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `SECRET_KEY` | JWT secret key |
-| `ALGORITHM` | JWT algorithm (e.g. HS256) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime |
+```bash
+docker build --secret id=ca_bundle,src=/etc/ssl/certs/ca-certificates.crt -t dnd-sheets .
+```
+
+### Обновление существующей установки
+
+1. Сохраните резервную копию БД. Сохраните прежнее имя проекта Compose и том
+   `postgres_data`. Не используйте `down -v`.
+2. Задайте новые независимые значения в `.env` по образцу `.env.example`.
+   Для `POSTGRES_PASSWORD` используйте случайную hex-строку, поскольку Compose
+   подставляет её в URL. На существующем томе переменная не меняет пароль роли.
+   Запустите `docker compose up -d --wait db`, затем
+   `docker compose exec db psql -U postgres -d postgres` и выполните
+   `\password postgres`, введя новый пароль из `.env`. Выйдите через `\q`.
+3. Остановите прежний pgAdmin, если он ещё запущен. Замените ранее опубликованные
+   пароли там, где они использовались. Запустите `docker compose up --build`.
+   Создание индекса может временно заблокировать запись в таблицу персонажей.
+4. После замены ключа JWT войдите заново. При первом успешном входе bcrypt
+   заменяется на Argon2id. Для старых паролей длиннее 72 байт bcrypt проверяет
+   только первые 72 байта, после перехода нужен весь введённый пароль.
+   Старый сервер с Passlib не сможет проверить новые хеши при откате.
+
+Вне Compose укажите `DATABASE_URL` с драйвером `postgresql+asyncpg` и случайный
+`SECRET_KEY` длиной от 32 символов в окружении или корневом `.env`.
+Для Alembic достаточно URL. Время жизни JWT задаёт положительное целое
+`ACCESS_TOKEN_EXPIRE_MINUTES` (по умолчанию 30). Алгоритм подписи — HS256.
 
 ## API Overview
 
@@ -64,12 +81,29 @@ All `/characters` endpoints require `Authorization: Bearer <token>` header.
 | PUT | `/characters/{id}` | ✓ | Update character |
 | DELETE | `/characters/{id}` | ✓ | Delete character |
 
+### Одновременное изменение листа
+
+При создании и чтении листа сервер возвращает `version`. Для защиты от
+потери изменений передавайте полученную версию вместе с правками в PUT,
+например `{"hp": 5, "version": 1}`. PostgreSQL проверяет владельца и версию,
+изменяет нужные поля и увеличивает номер версии в одной операции.
+Используйте версию из ответа для следующего сохранения.
+
+При конфликте сервер возвращает HTTP 409. В браузере правки остаются в форме.
+Скопируйте их перед обновлением страницы и сравните со свежими данными.
+Не повторяйте старый запрос с новым номером автоматически. Для совместимости
+PUT без версии принимается и тоже увеличивает версию. В этом режиме последний
+запрос может перезаписать переданные поля, включая весь объект `details`.
+
+Одновременная регистрация с одинаковым именем или почтой возвращает 200
+одному клиенту и 400 другому. Уникальность обеспечивает PostgreSQL.
+
 ## Project Structure
 
 ```
 app/
 ├── routers/       # users, characters endpoints
-├── utils/         # auth helpers
+├── rules/         # levels, ability modifiers and skills
 ├── models.py      # SQLAlchemy models
 ├── schemas.py     # Pydantic schemas
 ├── crud.py        # database operations
@@ -78,42 +112,64 @@ static/            # frontend (HTML/CSS/JS)
 
 ```
 
-## Автотесты
+## Автотесты и облачная среда
 
-Нужны Python 3.11, Docker Compose v2 и Chromium. Из корня репозитория в Bash:
+Нужны uv, Python 3.11 (uv может установить его), Docker и Chromium.
+В локальном и облачном окружениях используйте один и тот же lock-файл.
+Для синхронизации установите uv 0.13.9 и выполните из корня проекта
 
 ```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-test.txt
-# Если нет системной команды chromium:
-python -m playwright install chromium
-./tests/run.sh
+uv sync --locked --python 3.11
+# Если нет системной команды chromium
+.venv/bin/playwright install --with-deps chromium
+./tests/check.sh -q
 ```
 
-В настроенной облачной среде используйте `source /workspace/dndenv/bin/activate`.
-Скрипт запускает только сервис PostgreSQL, создаёт базу `dnd_test`, если она
-отсутствует, и вызывает pytest. После первого запуска при работающей БД
-можно запускать `pytest` напрямую. FastAPI и Uvicorn отдельно запускать не нужно.
+Скрипт синхронизирует группы dev и test, проверяет код через Ruff, запускает
+pytest и pip-audit для установленных пакетов. Аудиту нужен доступ к PyPI.
+Для запуска только тестов активируйте `source .venv/bin/activate` и используйте
+`./tests/run.sh -q`. Без dev-инструментов достаточно `uv sync --locked --no-dev --group test`.
+
+Скрипт тестов создаёт временный PostgreSQL 15 с пустой `dnd_test`, случайным
+паролем и портом на 127.0.0.1. При выходе контейнер удаляется. Рабочие
+секреты, файл Compose и запущенное приложение для тестов не нужны.
 
 Для внешнего PostgreSQL заранее создайте пустую базу `dnd_test` и передайте
 её URL в `TEST_DATABASE_URL` (драйвер `postgresql+asyncpg`, без параметров запроса).
 В этом режиме скрипт не вызывает Docker. Используйте отдельную тестовую базу
 для одного прогона за раз. Рабочий `DATABASE_URL` тестами не используется.
 
-- Alembic применяет миграции один раз за сеанс. Схема остаётся между прогонами.
-- Каждый интеграционный тест открывает внешнюю транзакцию. Запросы используют
+- Alembic применяет миграции один раз за сеанс. На внешней БД схема остаётся между прогонами.
+- Обычный интеграционный тест открывает внешнюю транзакцию. Запросы используют
   отдельные сессии SQLAlchemy с SAVEPOINT. Даже при вызове `commit()` в приложении
   данные откатываются после теста. Проверяется пустота таблиц пользователей
   и персонажей. Последовательности PostgreSQL могут пропускать номера.
+- Тесты в `tests/test_concurrency.py` используют отдельные соединения и реальные
+  коммиты в dnd_test. После теста удаляются созданные им строки.
 - HTTPX отправляет запросы в приложение через ASGI. Playwright выполняет
   HTML и JavaScript в Chromium и передаёт запросы этому же тестовому клиенту.
 - Порог покрытия модуля `app` с учётом ветвлений составляет 70%.
   Покрытие JavaScript в этот процент не входит.
 
 ```bash
-pytest -q                          # всё
-pytest -m "not browser"            # без запуска Chromium
+./tests/run.sh -q                          # всё
+./tests/run.sh -m "not browser"            # без запуска Chromium
 pytest tests/test_rules.py --no-cov # только правила, без БД и общего порога
-pytest --cov-report=html            # отчёт в htmlcov/index.html
+./tests/run.sh --cov-report=html            # отчёт в htmlcov/index.html
 ```
+
+### Мутационные тесты и Hypothesis
+
+`./tests/mutate.sh` устанавливает группу mutation через uv и запускает mutmut
+под Linux. Нужны только тесты из `tests/test_rules.py`. Профиль отключает
+общий conftest и запускает pytest в копии проекта без PostgreSQL и Chromium.
+Скрипт завершится ошибкой, если нет мутаций или хотя бы одна осталась
+необнаруженной. Посмотреть конкретную замену можно командой
+`.venv/bin/mutmut show ИМЯ_МУТАНТА` после запуска скрипта.
+
+Область проверки — функции в `app/rules/`. Константы на уровне модуля
+проверяются отдельными примерами для всех порогов опыта и 18 навыков.
+Hypothesis проверяет монотонность уровня и округление модификаторов вниз.
+Мутации не моделируют чередование запросов, поэтому гонки проверяются
+отдельными тестами с двумя сессиями. GitHub Actions запускает проверки
+при push, pull request и по расписанию на основной ветке.

@@ -146,6 +146,7 @@ if (document.getElementById('sheet-image')) {
     const saveButton = document.getElementById('save-btn');
     saveButton.disabled = !isNew;
     let loadedDetails = {};
+    let loadedVersion;
 
     function readNumber(input, fallback) {
         return Number.isNaN(input.valueAsNumber) ? fallback : input.valueAsNumber;
@@ -281,6 +282,7 @@ if (document.getElementById('sheet-image')) {
                     if (document.getElementById('text')) document.getElementById('text').value = data.details.attacks[9] || '';
                 }
                 loadedDetails = data.details;
+                loadedVersion = data.version;
             }
             recalcAll();
             saveButton.disabled = false;
@@ -344,7 +346,7 @@ if (document.getElementById('sheet-image')) {
             } else {
                 await apiRequest(`/characters/${characterId}`, {
                     method: 'PUT',
-                    body: JSON.stringify(characterData),
+                    body: JSON.stringify({ ...characterData, version: loadedVersion }),
                 });
             }
             alert('Сохранено!');

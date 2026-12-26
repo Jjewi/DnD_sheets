@@ -1,6 +1,5 @@
 """Integration tests use a dedicated database and a transaction per test."""
 
-import json
 import os
 import secrets
 import subprocess
@@ -21,17 +20,13 @@ from app.main import app
 
 def test_database_url():
     url = os.getenv("TEST_DATABASE_URL")
-    if url is None:
-        # Reuse the local Compose credentials, never the application's database.
-        config = subprocess.check_output(["docker", "compose", "config", "--format", "json"])
-        service = json.loads(config)["services"]["db"]["environment"]
-        return make_url(os.environ["DATABASE_URL"]).set(
-            username=service["POSTGRES_USER"], password=service["POSTGRES_PASSWORD"]
-        )
+    if not url:
+        raise pytest.UsageError("Run ./tests/run.sh or set TEST_DATABASE_URL")
     parsed = make_url(url)
-    if (parsed.drivername != "postgresql+asyncpg" or parsed.database != "dnd_test"
-            or parsed.query):
-        raise pytest.UsageError("TEST_DATABASE_URL must target postgresql+asyncpg ... /dnd_test without query parameters")
+    if parsed.drivername != "postgresql+asyncpg" or parsed.database != "dnd_test" or parsed.query:
+        raise pytest.UsageError(
+            "TEST_DATABASE_URL must target postgresql+asyncpg ... /dnd_test without query parameters"
+        )
     return parsed
 
 

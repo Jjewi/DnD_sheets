@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
-# Run from a Python environment with requirements-test.txt installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [[ -z "${TEST_DATABASE_URL+x}" ]]; then
-    docker compose up -d --wait db
-    docker compose exec -T db sh -ec '
-        exists=$(psql -U "$POSTGRES_USER" -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = \$\$dnd_test\$\$")
-        if [ "$exists" != 1 ]; then
-            createdb -U "$POSTGRES_USER" dnd_test
+    export POSTGRES_PASSWORD
+    POSTGRES_PASSWORD=$(python -c 'import secrets; print(secrets.token_hex(32))')
+    container=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=dnd_test \
+        -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql/data postgres:15)
+    trap 'docker stop "$container" >/dev/null' EXIT
+    port=$(docker port "$container" 5432/tcp)
+    for attempt in {1..60}; do
+        if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d dnd_test -q; then
+            break
         fi
-    '
+        sleep 1
+    done
+    export TEST_DATABASE_URL="postgresql+asyncpg://postgres:$POSTGRES_PASSWORD@$port/dnd_test"
 fi
 
-exec python -m pytest "$@"
+python -m pytest "$@"

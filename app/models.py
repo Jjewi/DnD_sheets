@@ -1,6 +1,8 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Boolean, JSON
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship
+
 from .database import Base
+
 
 class User(Base):
     __tablename__ = "users"
@@ -13,11 +15,14 @@ class User(Base):
 
     characters = relationship("Character", back_populates="owner", cascade="all, delete-orphan")
 
+
 class Character(Base):
     __tablename__ = "characters"
+    __table_args__ = (Index("ix_characters_owner_id_id", "owner_id", "id"),)
 
     id = Column(Integer, primary_key=True, index=True)
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    version = Column(Integer, nullable=False, server_default="1")
     name = Column(String, index=True, nullable=False)
     race = Column(String)
     class_name = Column(String)
@@ -39,7 +44,7 @@ class Character(Base):
     inspiration = Column(Boolean, default=False)
 
     # всё остальное(слабости привязанности сильные слабые стороны мировоззрение языки инвентарь особоые умения
-    details = Column(JSON, default={})
+    details = Column(JSON, default=dict)
 
     # Связь
     owner = relationship("User", back_populates="characters")

@@ -1,16 +1,22 @@
-import os
-from dotenv import load_dotenv
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker, AsyncEngine
+from collections.abc import AsyncGenerator
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
-from typing import AsyncGenerator
-from pathlib import Path
-env_path = Path(__file__).parent / '.env'
-load_dotenv(dotenv_path=env_path)
-database_url = os.getenv('DATABASE_URL', 'postgresql+asyncpg://postgres:postgres@localhost:5432/postgres')
-engine = create_async_engine(database_url, echo=True)
+
+from .config import DatabaseSettings
+
+engine = create_async_engine(
+    DatabaseSettings().database_url.get_secret_value(), hide_parameters=True
+)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 Base = declarative_base()
+
+
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
         yield session
 
+
+Session = Annotated[AsyncSession, Depends(get_db)]

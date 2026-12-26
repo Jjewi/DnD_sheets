@@ -5,7 +5,6 @@ import shutil
 import pytest
 from playwright.async_api import async_playwright, expect
 
-
 pytestmark = pytest.mark.browser
 
 
@@ -14,10 +13,14 @@ async def page(client):
     async def forward(route):
         request = route.request
         result = await client.request(
-            request.method, request.url, headers=await request.all_headers(),
+            request.method,
+            request.url,
+            headers=await request.all_headers(),
             content=request.post_data_buffer,
         )
-        await route.fulfill(status=result.status_code, headers=dict(result.headers), body=result.content)
+        await route.fulfill(
+            status=result.status_code, headers=dict(result.headers), body=result.content
+        )
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(executable_path=shutil.which("chromium"))
@@ -68,10 +71,17 @@ async def test_edit_sheet_in_chromium(page, client, account):
     login = await client.post("/users/login", data=account)
     headers = {"Authorization": "Bearer " + login.json()["access_token"]}
     skills = {"mindfulness": {"proficient": True, "bonus": 1}}
-    response = await client.post("/characters/", headers=headers, json={
-        "name": "Эльф <Боб>", "speed": 0, "experience": 6500, "wisdom_score": 14,
-        "details": {"skills": skills, "notes": "Карта", "attacks": ["Удар"] * 11},
-    })
+    response = await client.post(
+        "/characters/",
+        headers=headers,
+        json={
+            "name": "Эльф <Боб>",
+            "speed": 0,
+            "experience": 6500,
+            "wisdom_score": 14,
+            "details": {"skills": skills, "notes": "Карта", "attacks": ["Удар"] * 11},
+        },
+    )
     response.raise_for_status()
     url = f"/characters/{response.json()['id']}"
 
@@ -96,3 +106,26 @@ async def test_edit_sheet_in_chromium(page, client, account):
     assert saved["details"]["skills"] == skills
     assert saved["details"]["notes"] == "Карта"
     assert saved["details"]["attacks"] == ["Удар"] * 11
+
+
+async def test_stale_tab_keeps_unsaved_edits(page, player, account):
+    sheet = (await player.post("/characters/", json={"name": "Лея", "hp": 10})).json()
+    await login_from_page(page, account)
+    await page.locator(".character-card").click()
+    await expect(page.locator("#char-name")).to_have_value("Лея")
+    url = f"/characters/{sheet['id']}"
+    (await player.put(url, json={"hp": 5, "version": sheet["version"]})).raise_for_status()
+    await page.fill("#char-name", "Мои правки")
+    messages = []
+
+    async def accept(dialog):
+        messages.append(dialog.message)
+        await dialog.accept()
+
+    page.on("dialog", accept)
+    async with page.expect_event("dialog"):
+        await page.click("#save-btn")
+    assert "уже изменён" in messages[0]
+    await expect(page.locator("#char-name")).to_have_value("Мои правки")
+    saved = (await player.get(url)).json()
+    assert (saved["name"], saved["hp"]) == ("Лея", 5)

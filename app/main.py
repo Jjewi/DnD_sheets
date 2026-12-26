@@ -1,9 +1,10 @@
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-from .routers import users, characters
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .routers import characters, users
+
 app = FastAPI(title="D&D Character Sheet")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(users.router)
@@ -14,6 +15,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 @app.get("/")
 async def root():
     return FileResponse("static/index.html")
