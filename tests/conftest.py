@@ -1,5 +1,6 @@
 """Integration tests use a dedicated database and a transaction per test."""
 
+import asyncio
 import os
 import secrets
 import subprocess
@@ -53,7 +54,7 @@ async def connection(database_url):
             finally:
                 assert transaction.is_active, "Application ended the outer transaction"
                 await transaction.rollback()
-                for table in ("users", "characters"):
+                for table in ("users", "characters", "races", "race_revisions"):
                     assert not await conn.scalar(text(f"SELECT EXISTS (SELECT FROM {table})")), (
                         f"Expected an empty dnd_test.{table} after rollback"
                     )
@@ -68,8 +69,12 @@ def test_app(connection):
         connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
     )
 
+    # Browser requests may overlap. Nested savepoints on a single connection
+    # must finish in order. Race tests use independent_sessions instead.
+    access = asyncio.Lock()
+
     async def override_db():
-        async with sessions() as session:
+        async with access, sessions() as session:
             yield session
 
     app.dependency_overrides[get_db] = override_db

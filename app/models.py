@@ -48,3 +48,35 @@ class Character(Base):
 
     # Связь
     owner = relationship("User", back_populates="characters")
+
+
+class Race(Base):
+    """Searchable head of a private article. Its history lives in RaceRevision."""
+
+    __tablename__ = "races"
+    __table_args__ = (
+        Index(
+            "ix_races_search",
+            "search_name",
+            postgresql_using="gin",
+            postgresql_ops={"search_name": "gin_trgm_ops"},
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    version = Column(Integer, nullable=False)
+    name = Column(String, nullable=False)
+    search_name = Column(String, nullable=False)
+    source = Column(String, nullable=False)
+    edition = Column(String, nullable=False)
+
+
+class RaceRevision(Base):
+    __tablename__ = "race_revisions"
+
+    race_id = Column(Integer, ForeignKey("races.id", ondelete="CASCADE"), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    article = Column(JSON, nullable=False)

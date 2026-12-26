@@ -2,8 +2,9 @@
 
 ## Где остановились
 
-Пользователь подтвердил этап 2 модернизации бэкенда. Изменения подготовлены
-в `refactor/backend-modernization` от `test/character-sheet-regressions`
+Этапы 2 и 2.1 бэкенда сохранены в `6e1695b`. Начата личная библиотека рас.
+При возвращении пользователя продолжить с трёх вопросов в [docs/LIBRARY.md](docs/LIBRARY.md).
+Не считать временные решения по этим вопросам согласованными. Работа идёт в `refactor/backend-modernization` от `test/character-sheet-regressions`
 (`0b23dd4`, документация поверх тестов `b4e6fe9`).
 
 - Сверь `git status -sb` и `git log -1 --oneline`. Не сливай в `master`

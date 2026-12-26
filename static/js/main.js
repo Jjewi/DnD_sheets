@@ -25,7 +25,10 @@ async function apiRequest(endpoint, options = {}) {
     }
     if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.detail || 'Ошибка запроса');
+        const detail = Array.isArray(error.detail)
+            ? error.detail.map(item => item.msg).join(' · ')
+            : error.detail;
+        throw new Error(detail || 'Ошибка запроса');
     }
     return response.json();
 }
@@ -238,6 +241,13 @@ if (document.getElementById('sheet-image')) {
     });
     recalcAll();
 
+    const restoreRace = setupRacePicker(selection => {
+        if (selection) loadedDetails.library_race = selection;
+        else delete loadedDetails.library_race;
+        recalcAll();
+    });
+    if (isNew) restoreRace(null);
+
     // Загрузка существующего персонажа
     if (!isNew) {
         apiRequest(`/characters/${characterId}`).then(data => {
@@ -285,6 +295,7 @@ if (document.getElementById('sheet-image')) {
                 loadedVersion = data.version;
             }
             recalcAll();
+            restoreRace(loadedDetails.library_race);
             saveButton.disabled = false;
         }).catch(err => {
             alert('Ошибка загрузки персонажа: ' + err.message);

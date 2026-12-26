@@ -1,0 +1,61 @@
+* { box-sizing: border-box }
+:root { font: 16px/1.5 system-ui, sans-serif; color: #24233b; background: #16182e }
+body { margin: 0 }
+header, .actions, .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+header { height: 68px; justify-content: space-between; padding: 0 3vw; color: #faf4e8 }
+header a, header span { color: #ead4a6; text-decoration: none; font-size: .9rem }
+header strong { font: 22px Georgia, serif }
+main { display: grid; grid-template-columns: minmax(240px,27%) minmax(0,1fr); margin: 0 auto; max-width: 1250px; height: calc(100dvh - 68px) }
+aside, #workspace { overflow-y: auto; padding: clamp(18px,3vw,44px); scrollbar-gutter: stable }
+aside { background: #212440; color: white; padding: 24px }
+#workspace { background: #faf8f3 }
+h1,h2,h3,h4 { font-family: Georgia,serif; font-weight: normal; line-height: 1.18; overflow-wrap: anywhere }
+h1,h2 { margin: 0; font-size: 32px }
+h3 { border-bottom: 1px solid #dacdb6; color: #82394b; font-size: 23px; margin: 26px 0 10px; padding-bottom: 7px }
+h4 { font-size: 22px; margin: 0 0 8px }
+p,small { overflow-wrap: anywhere }
+p { color: #655e70; margin: 8px 0 16px }
+.prose { color: #28273a; line-height: 1.68; white-space: pre-wrap }
+input,select,textarea,button { font: inherit; color: inherit; border: 1px solid #c9c3bd; border-radius: 7px; background: white; padding: 9px 12px }
+input, textarea, select { margin-top: 5px; width: 100%; font-size: 16px; font-weight: normal; color: #24233b }
+textarea { min-height: 94px; resize: vertical }
+label { display: block; font-size: 14px; font-weight: 600; margin-top: 12px; overflow-wrap: anywhere }
+.row { align-items: flex-start }
+.row label { flex: 1; min-width: 130px }
+.bonuses { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px }
+button { font-size: 14px; font-weight: 600; cursor: pointer }
+button.primary { color: white; background: #85354b; border-color: #85354b }
+button:hover { filter: brightness(.91) }
+button:disabled { opacity: .5; cursor: wait }
+aside button { width: 100%; background: transparent; padding: 12px; border-color: #4a506e }
+aside button.primary { background: #eed29c; color: #24233b; border: none; margin-top: 16px }
+#query { margin: 20px 0 12px }
+nav button { text-align: left; border: none; overflow-wrap: anywhere; font-size: 16px }
+nav button:hover, nav button[aria-current=true] { background: #373b60; color: #ffdfa5 }
+nav small { display: block; color: #b7bddc; font-weight: normal }
+nav p { color: #c8cce1; font-size: 14px }
+.actions { position: sticky; top: 0; z-index: 1; background: #faf8f3; padding: 10px 0 }
+.actions h2 { flex: 1 }
+img { max-width: 100%; max-height: 340px; border-radius: 9px; object-fit: contain; margin: 12px 0 }
+.portrait { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.portrait img { max-height: 100px }
+details,.variant { padding: 15px; border: 1px solid #ded5c7; border-radius: 8px; margin-bottom: 12px; background: #fffefa }
+summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere }
+.tag { display: inline-block; font-size: 14px; border-radius: 5px; padding: 5px 10px; margin: 3px 6px 3px 0; color: #473848; background: #eee6d9; overflow-wrap: anywhere; max-width: 100% }
+#notice:not(:empty) { padding: 12px; background: #f8d7dc; color: #751f36; border-radius: 6px }
+#reader:empty:after { content: 'Выберите расу в каталоге или создайте свою.'; display: block; margin-top: 16vh; text-align: center; font: 24px/1.5 Georgia,serif; color: #6a6471 }
+@media (max-width:760px) {
+ main { display:block; height:auto }
+ header strong { display:none }
+ #workspace { min-height: 65vh }
+ .bonuses { grid-template-columns: repeat(2,1fr) }
+}
+.prose a { color: #89324c; text-decoration: underline dotted; text-underline-offset: 3px }
+#suggestions, #preview {
+    position: fixed; z-index: 4; width: min(390px,95vw); max-height: 36vh;
+    overflow: auto; overflow-wrap: anywhere; padding: 8px; border-radius: 9px;
+    background: #222541; color: #fff; box-shadow: 0 8px 26px #19182940;
+}
+#preview { white-space: pre-line; font-size: 14px; padding: 14px; pointer-events: none }
+#suggestions button { width: 100%; background: transparent; text-align: left; border: 0 }
+#suggestions button.selected, #suggestions button:hover { color: #ffe4ad; background: #383d64 }

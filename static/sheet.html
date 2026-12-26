@@ -57,8 +57,16 @@
 <body>
     <header>
         <button id="back-btn">← Назад</button>
+        <div id="ancestry">
+            <button type="button" class="race-link" id="pick-race" disabled>Расы из библиотеки</button>
+            <small id="race-summary"></small>
+            <button type="button" class="race-link" id="clear-race" hidden>Снять расу</button>
+        </div>
         <button id="save-btn">Сохранить</button>
     </header>
+    <dialog id="race-dialog">
+        <iframe title="Библиотека рас"></iframe>
+    </dialog>
    <div class="sheet-container">
         <img src="/static/images/sheet.jpg" alt="D&amp;D Character Sheet" class="sheet-image" id="sheet-image">
         <input type="text" id="char-name" class="sheet-field" style="top: 80px;left: 70px;width: 200px;height: 25px;">
@@ -126,6 +134,7 @@
         <span id="skill-survival-value" class="sheet-field readonly" style="top: 657px;left: 152px;width: 18px;height: 20px;">0</span>
     </div>
 
+    <script src="/static/js/sheet-race.js"></script>
     <script src="/static/js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Расы · Личная библиотека</title>
+  <script src="/static/js/auth-guard.js"></script>
+  <link rel="stylesheet" href="/static/css/races.css">
+</head>
+<body>
+  <header>
+    <a id="back" href="/static/dashboard.html">← Мои персонажи</a>
+    <strong>Личная библиотека</strong>
+    <span>D&amp;D 5e · 2014</span>
+  </header>
+  <main>
+    <aside id="catalog">
+      <h1>Расы</h1>
+      <input id="query" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию" maxlength="120">
+      <nav id="results" aria-label="Мои расы"></nav>
+      <button id="more" hidden>Показать ещё</button>
+      <button class="primary" id="new">+ Создать свою расу</button>
+    </aside>
+    <section id="workspace">
+      <div id="notice" role="alert"></div>
+      <article id="reader"></article>
+      <form id="editor" hidden>
+        <div class="actions">
+          <h2 id="editor-title"></h2>
+          <button type="button" id="cancel">Отмена</button>
+          <button class="primary" id="save">Сохранить</button>
+        </div>
+        <p>Достаточно названия. Пустые разделы скрыты. В тексте введите <b>/раса:название</b> или <b>/название</b> и выберите ссылку. Форму слова можно изменить после знака | внутри скобок.</p>
+        <div id="base"></div>
+        <h3>Подвиды</h3>
+        <p>Укажите отличия от расы. Пустые значения наследуются, заданные заменяют исходные.</p>
+        <div id="children"></div>
+        <button id="add-child" type="button">+ Добавить подвид</button>
+      </form>
+    </section>
+  </main>
+  <script src="/static/js/main.js"></script>
+  <script type="module" src="/static/js/races.js"></script>
+</body>
+</html>
