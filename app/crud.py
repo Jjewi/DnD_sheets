@@ -5,7 +5,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import models, schemas
-from .races import RaceArticle
+from .builds import BuildError, compute
+from .calculation import COLUMNS
+from .library import load_race
 from .rule_profiles import LibraryRef
 
 
@@ -56,8 +58,45 @@ async def get_characters_by_user(db: AsyncSession, user_id: int, skip: int = 0, 
     return result.scalars().all()
 
 
+async def sheet_fields(
+    db: AsyncSession,
+    user_id: int,
+    payload: schemas.CharacterCreate | schemas.CharacterUpdate,
+    previous: models.Character | None = None,
+) -> dict:
+    fields = payload.model_dump(exclude_unset=previous is not None, exclude={"build", "version"})
+    if payload.build is None:
+        if "library_race" in fields.get("details", {}):
+            raise BuildError("Обновите редактор. Для выбора расы используйте build.race")
+        if (
+            previous is not None
+            and previous.calculation
+            and (set(COLUMNS.values()).intersection(fields) or "race" in fields)
+        ):
+            raise BuildError("Для изменения расчётных полей передайте build и версию листа")
+        return fields
+
+    if previous is not None and payload.version is None:
+        raise BuildError("Для пересчёта укажите версию листа")
+    result = await compute(db, user_id, payload.build)
+    fields.update(result.columns())
+    fields["calculation"] = result.model_dump(mode="json")
+    if (
+        previous is not None
+        and not result.ancestry
+        and ((previous.calculation or {}).get("ancestry") or "library_race" in previous.details)
+    ):
+        fields.setdefault("race", None)
+    if "details" not in fields and previous is not None and "library_race" in previous.details:
+        fields["details"] = dict(previous.details)
+    if "details" in fields:
+        fields["details"].pop("library_race", None)
+    return fields
+
+
 async def create_character(db: AsyncSession, character: schemas.CharacterCreate, user_id: int):
-    db_character = models.Character(**character.model_dump(), owner_id=user_id)
+    fields = await sheet_fields(db, user_id, character)
+    db_character = models.Character(**fields, owner_id=user_id)
     db.add(db_character)
     await db.commit()
     return db_character
@@ -70,7 +109,10 @@ async def update_character(
     stmt = update(table).where(table.id == character.id, table.owner_id == character.owner_id)
     if changes.version is not None:
         stmt = stmt.where(table.version == changes.version)
-    fields = changes.model_dump(exclude_unset=True, exclude={"version"})
+    fields = await sheet_fields(db, character.owner_id, changes, character)
+    # A legacy writer must not overwrite newly materialized totals.
+    if changes.build is None and (set(COLUMNS.values()).intersection(fields) or "race" in fields):
+        stmt = stmt.where(table.calculation.is_(None))
     stmt = (
         stmt.values(**fields, version=table.version + 1)
         .returning(table)
@@ -86,36 +128,11 @@ async def delete_character(db: AsyncSession, character: models.Character) -> Non
     await db.commit()
 
 
-async def get_race_revision(
-    db: AsyncSession, *, owner_id: int, race_id: int, version: int | None
-) -> models.RaceRevision | None:
-    race, revision = models.Race, models.RaceRevision
-    return await db.scalar(
-        select(revision)
-        .join(race)
-        .where(
-            race.id == race_id,
-            race.owner_id == owner_id,
-            revision.version == (race.version if version is None else version),
-        )
-    )
-
-
 async def get_race_ref(
     db: AsyncSession, *, owner_id: int, race_id: int, version: int, subrace_id: UUID | None = None
 ) -> LibraryRef | None:
     """Pin one choice from the authenticated owner's library, never the whole article."""
-    revision = await get_race_revision(db, owner_id=owner_id, race_id=race_id, version=version)
-    if revision is None:
-        return None
-    article = RaceArticle.model_validate(revision.article)
-    if subrace_id is not None and not any(sub.id == subrace_id for sub in article.subraces):
-        return None
-    return LibraryRef(
-        owner_id=owner_id,
-        edition=article.edition,
-        category="race" if subrace_id is None else "subrace",
-        article_id=race_id,
-        version=revision.version,
-        variant_id=subrace_id,
+    record = await load_race(
+        db, owner_id=owner_id, race_id=race_id, version=version, subrace_id=subrace_id
     )
+    return record[0] if record else None

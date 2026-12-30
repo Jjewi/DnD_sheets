@@ -4,6 +4,14 @@ Async REST API with a web interface for creating and managing Dungeons & Dragons
 
 [План развития и правила конструктора персонажей](docs/ROADMAP.md)
 
+## Расчёт персонажа
+
+В листе откройте «Расчёт и эффекты». Здесь видны исходные значения, поправки,
+итоги и источники. Можно включать и выключать эффекты Homebrew.
+[Примеры, порядок операций и переход со старых листов](docs/EFFECTS.md).
+Обновите схему до `a27c9dc08f31` через `alembic upgrade head` перед запуском
+нового кода. Docker Compose делает это при старте.
+
 ## Личная библиотека рас
 
 После входа откройте «Библиотека рас» на странице персонажей или «Расы из
@@ -97,6 +105,7 @@ All `/characters` endpoints require `Authorization: Bearer <token>` header.
 | POST | `/users/login` | — | Get JWT token |
 | GET | `/users/me` | ✓ | Get current user info |
 | GET | `/characters/` | ✓ | List your characters |
+| POST | `/characters/preview` | ✓ | Preview a build without saving |
 | POST | `/characters/` | ✓ | Create character |
 | GET | `/characters/{id}` | ✓ | Get character by ID |
 | PUT | `/characters/{id}` | ✓ | Update character |
@@ -113,7 +122,7 @@ All `/characters` endpoints require `Authorization: Bearer <token>` header.
 При конфликте сервер возвращает HTTP 409. В браузере правки остаются в форме.
 Скопируйте их перед обновлением страницы и сравните со свежими данными.
 Не повторяйте старый запрос с новым номером автоматически. Для совместимости
-PUT без версии принимается и тоже увеличивает версию. В этом режиме последний
+PUT без версии для старых листов и обычных полей принимается и тоже увеличивает версию. Для записи `build` версия обязательна. В этом режиме последний
 запрос может перезаписать переданные поля, включая весь объект `details`.
 
 Одновременная регистрация с одинаковым именем или почтой возвращает 200
@@ -183,7 +192,8 @@ pytest tests/test_rules.py --no-cov # только правила, без БД �
 ### Мутационные тесты и Hypothesis
 
 `./tests/mutate.sh` устанавливает группу mutation через uv и запускает mutmut
-под Linux. Нужны тесты из `tests/test_rules.py` и `tests/test_rule_profiles.py`. Профиль отключает
+под Linux. Тесты берутся из `tests/test_rules.py`, `tests/test_effects.py` и
+`tests/test_rule_profiles.py`. Профиль отключает
 общий conftest и запускает pytest в копии проекта без PostgreSQL и Chromium.
 Скрипт завершится ошибкой, если нет мутаций или хотя бы одна осталась
 необнаруженной. Посмотреть конкретную замену можно командой

@@ -30,4 +30,4 @@ on_dependency_change = "rerun"
 source_paths = ["app/"]
 only_mutate = ["app/rules/*"]
 pytest_add_cli_args = ["-c", "pyproject.toml", "--noconftest", "-o", "pythonpath=."]
-pytest_add_cli_args_test_selection = ["tests/test_rules.py", "tests/test_rule_profiles.py"]
+pytest_add_cli_args_test_selection = ["tests/test_rules.py", "tests/test_rule_profiles.py", "tests/test_effects.py"]

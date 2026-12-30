@@ -13,9 +13,10 @@ from pydantic import (
     model_validator,
 )
 
+from .calculation import SPEEDS, Ability, Movement
+
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20000)]
-Ability = Literal["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]
 Speed = Annotated[int, Field(strict=True, ge=0, le=10000)]
 Bonus = Annotated[int, Field(strict=True, ge=-100, le=100)]
 Languages = Annotated[list[Name], Field(max_length=100)]
@@ -29,8 +30,10 @@ class Mechanics(LibraryModel):
     size: (
         Literal["Крошечный", "Маленький", "Средний", "Большой", "Огромный", "Громадный"] | None
     ) = None
-    walk: Speed | None = None
-    swim: Speed | None = None
+    walk: Speed | Movement | None = None
+    swim: Speed | Movement | None = None
+    climb: Speed | Movement | None = Field(default=None, exclude_if=lambda v: v is None)
+    fly: Speed | Movement | None = Field(default=None, exclude_if=lambda v: v is None)
     bonuses: dict[Ability, Bonus] = Field(default_factory=dict)
     languages: Languages = Field(default_factory=list)
 
@@ -75,6 +78,16 @@ class RaceArticle(Entry):
             raise ValueError("Повтор идентификатора подвида")
         if len(self.image) + sum(len(s.image) for s in self.subraces) > 4000000:
             raise ValueError("Уменьшите суммарный размер изображений")
+        # A child may complete a dependency cycle that neither half has on its own.
+        for mechanics in [self.mechanics, *(resolve(self.mechanics, s) for s in self.subraces)]:
+            for start in SPEEDS:
+                path = []
+                key = start
+                while isinstance(key, str):
+                    if key in path:
+                        raise ValueError("Цикл скоростей: " + " → ".join([*path, key]))
+                    path.append(key)
+                    key = getattr(mechanics, key)
         return self
 
 

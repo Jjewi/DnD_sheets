@@ -45,6 +45,7 @@ class Character(Base):
 
     # всё остальное(слабости привязанности сильные слабые стороны мировоззрение языки инвентарь особоые умения
     details = Column(JSON, default=dict)
+    calculation = Column(JSON, nullable=True)
 
     # Связь
     owner = relationship("User", back_populates="characters")

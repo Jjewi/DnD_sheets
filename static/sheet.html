@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <title>Лист персонажа D&D</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/calculation.css">
     <style>
         .sheet-container {
             position: relative;
@@ -64,6 +65,52 @@
         </div>
         <button id="save-btn">Сохранить</button>
     </header>
+    <section class="calculation" aria-label="Скорости и расовые черты">
+        <div class="movement">
+            <label>Ходьба <input type="number" id="walk" value="30"></label>
+            <label>Плавание <input type="number" id="swim" value="0"></label>
+            <label>Лазание <input type="number" id="climb" value="0"></label>
+            <label>Полёт <input type="number" id="fly" value="0"></label>
+            <small>футов</small>
+            <button type="button" class="race-link" id="show-effects">Расчёт и эффекты</button>
+        </div>
+        <details id="race-traits" hidden>
+            <summary>Черты расы</summary>
+            <div id="traits-content"></div>
+        </details>
+        <div id="build-warning" role="status"></div>
+        <div id="build-error" role="alert"></div>
+    </section>
+    <dialog id="effect-dialog" aria-labelledby="effect-title">
+        <div class="effect-head">
+            <h2 id="effect-title">Расчёт персонажа</h2>
+            <button type="button" id="close-effects">Готово</button>
+        </div>
+        <p>Основа и поправка доступны для изменения. Лист и навыки используют итог.
+           Ноль в колонке Homebrew снимает поправку.</p>
+        <table>
+            <thead><tr><th>Параметр</th><th>Основа</th><th>Homebrew</th><th>Своё</th><th>Итог</th><th>Источники</th></tr></thead>
+            <tbody id="calculation-table"></tbody>
+        </table>
+        <h3>Эффекты Homebrew</h3>
+        <div id="effect-list"></div>
+        <form id="effect-form">
+            <label>Название <input id="effect-name" required maxlength="120" placeholder="Например, замедление"></label>
+            <label>Действие
+                <select id="effect-op">
+                    <option value="ADD">Прибавить</option><option value="SUBTRACT">Вычесть</option>
+                    <option value="SET">Задать основу</option><option value="EQUAL">Приравнять к</option>
+                    <option value="MULTIPLY">Умножить на</option><option value="DIVIDE">Разделить на</option>
+                    <option value="SET_MIN">Не ниже</option><option value="SET_MAX">Не выше</option>
+                    <option value="OVERRIDE">Заменить итог</option>
+                </select>
+            </label>
+            <label>Значение <input type="number" id="effect-value" required value="1"><select id="effect-ref" hidden></select></label>
+            <fieldset id="effect-targets"><legend>К чему применить</legend></fieldset>
+            <button type="submit">Добавить эффект</button>
+        </form>
+        <div id="effect-error" role="alert"></div>
+    </dialog>
     <dialog id="race-dialog">
         <iframe title="Библиотека рас"></iframe>
     </dialog>

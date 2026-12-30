@@ -118,7 +118,7 @@ function attachPreview(link, id, version) {
     };
     link.onmouseleave = link.onblur = hidePreview;
 }
-document.getElementById('workspace').addEventListener('scroll', () => {
+(document.getElementById('workspace') || window).addEventListener('scroll', () => {
     closeMenu();
     hidePreview();
 });

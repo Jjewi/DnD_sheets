@@ -13,6 +13,7 @@ from pydantic import (
     field_validator,
 )
 
+from .calculation import Build, Calculation, Inputs, Number, Stat
 from .rules.levels import calculate_level, calculate_proficiency_bonus
 from .rules.skills import calculate_modifier, calculate_skill_bonuses, passive_wisdom
 
@@ -65,32 +66,50 @@ class User(UserBase):
 
 
 # персонаж основа
-class CharacterBase(BaseModel):
-    name: str
-    race: str | None = None
-    class_name: str | None = None
+class Stats(BaseModel):
     experience: int = 0
-    hp: PgInteger = 0
     strength_score: PgInteger = 10
     dexterity_score: PgInteger = 10
     constitution_score: PgInteger = 10
     intelligence_score: PgInteger = 10
     wisdom_score: PgInteger = 10
     charisma_score: PgInteger = 10
-    armour_class: PgInteger = 10
     speed: PgInteger = 30
+    armour_class: PgInteger = 10
     initiative: PgInteger = 0
-    inspiration: bool = False
     details: dict[str, Any] = Field(default_factory=dict)
 
 
+class CharacterBase(Stats):
+    name: str
+    race: str | None = None
+    class_name: str | None = None
+    hp: PgInteger = 0
+    inspiration: bool = False
+
+
+class PreviewRequest(Inputs):
+    build: Build
+    edits: dict[Stat, Number] = Field(default_factory=dict)
+    experience: Experience = 0
+    skills: dict = Field(default_factory=dict)
+
+    @field_validator("skills")
+    @classmethod
+    def validate_skills(cls, value):
+        skills_adapter.validate_python(value)
+        return value
+
+
 class CharacterCreate(CharacterBase):
+    build: Build | None = None
     name: NonBlank
     experience: Experience = 0
     details: DetailsInput = Field(default_factory=dict)
 
 
 class CharacterUpdate(BaseModel):
+    build: Build | None = None
     version: int | None = Field(default=None, strict=True, ge=1, lt=2**31)
     name: NonBlank | None = None
     race: str | None = None
@@ -118,11 +137,7 @@ class CharacterUpdate(BaseModel):
         return value
 
 
-class Character(CharacterBase):
-    id: int
-    owner_id: int
-    version: int = 1
-
+class ComputedStats(Stats):
     # Вычисляемые поля основные
     @computed_field
     @property
@@ -188,6 +203,18 @@ class Character(CharacterBase):
         return calculate_skill_bonuses(
             self.ability_modifiers, self.proficiency_bonus, self.details.get("skills", {})
         )
+
+
+class Preview(ComputedStats):
+    calculation: Calculation
+
+
+class Character(CharacterBase, ComputedStats):
+    id: int
+    owner_id: int
+    version: int = 1
+    calculation: Calculation | None = None
+    calculation_warning: str | None = None
 
 
 class Token(BaseModel):

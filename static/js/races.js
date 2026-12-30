@@ -11,6 +11,7 @@ const stats = {
     strength: 'Сила', dexterity: 'Ловкость', constitution: 'Телосложение',
     intelligence: 'Интеллект', wisdom: 'Мудрость', charisma: 'Харизма',
 };
+const movements = {walk:'Ходьба', swim:'Плавание', climb:'Лазание', fly:'Полёт'};
 const sizes = ['Крошечный', 'Маленький', 'Средний', 'Большой', 'Огромный', 'Громадный'];
 let current, editing, searchTimer, listRequest = 0, articleRequest = 0;
 const form = $('editor');
@@ -77,8 +78,10 @@ function traits(container, entry, inherited) {
     const m = inherited || entry.mechanics;
     const tags = [];
     if (m.size) tags.push(m.size);
-    if (m.walk != null) tags.push('Ходьба ' + m.walk + ' фт.');
-    if (m.swim != null) tags.push('Плавание ' + m.swim + ' фт.');
+    for (const [key,label] of Object.entries(movements)) {
+        const value = m[key];
+        if (value != null) tags.push(label + (typeof value === 'string' ? ' = ' + movements[value] : ' ' + value + ' фт.'));
+    }
     for (const [key, bonus] of Object.entries(m.bonuses)) {
         tags.push(stats[key] + (bonus >= 0 ? ' +' : ' ') + bonus);
     }
@@ -93,8 +96,6 @@ function traits(container, entry, inherited) {
 function use(entry, sub = null) {
     const selection = {
         id: entry.id, version: entry.version, subrace: sub?.id ?? null,
-        name: sub?.name ?? entry.article.name,
-        mechanics: sub ? entry.inherited[sub.id] : entry.article.mechanics,
     };
     parent.postMessage({type:'race-selected', selection}, location.origin);
 }
@@ -139,7 +140,7 @@ function show(entry) {
         block.append(node('summary', sub.name + ' · 5e 2014 · ' + sub.source));
         picture(block, sub.image);
         if (sub.description) block.append(prose(sub.description));
-        traits(block, sub, entry.inherited[sub.id]);
+        traits(block, {...sub, traits:sub.traits || a.traits}, entry.inherited[sub.id]);
         if (picking) block.append(button('Выбрать подвид', () => use(entry, sub), 'primary'));
         reader.append(block);
     }
@@ -229,15 +230,30 @@ function fields(box, entry, sub) {
     }
     box.append(node('h3', 'Черты'));
     text.traits = field(box, 'Описание черт', entry.traits, 'textarea');
+    text.traits.dataset.traits = '';
     const m = entry.mechanics || {};
     const speeds = node('div', '', 'row');
     box.append(speeds);
     const size = field(speeds, 'Размер', m.size, 'select');
-    const walk = field(speeds, 'Ходьба, фт.', m.walk, 'number');
-    const swim = field(speeds, 'Плавание, фт.', m.swim, 'number');
-    for (const speed of [walk, swim]) {
+    const speedInputs = {};
+    for (const [key, label] of Object.entries(movements)) {
+        const column = node('div', '', 'speed-input');
+        speeds.append(column);
+        const speed = field(column, label + ', фт.', typeof m[key] === 'number' ? m[key] : '', 'number');
+        speed.placeholder = sub ? 'От расы' : '—';
         speed.min = 0;
         speed.max = 10000;
+        const ref = node('select');
+        ref.setAttribute('aria-label', label + ' — зависимость');
+        ref.add(new Option('Число', ''));
+        for (const [other, title] of Object.entries(movements)) {
+            if (other !== key) ref.add(new Option('= ' + title, other));
+        }
+        ref.value = typeof m[key] === 'string' ? m[key] : '';
+        ref.onchange = () => { speed.disabled = !!ref.value; };
+        ref.onchange();
+        column.append(ref);
+        speedInputs[key] = () => ref.value || (speed.value ? speed.valueAsNumber : null);
     }
     box.append(node('p', 'Бонусы к характеристикам'));
     const grid = node('div', '', 'bonuses');
@@ -256,8 +272,10 @@ function fields(box, entry, sub) {
     return () => {
         const mechanics = {languages:languageList(languages), bonuses:{}};
         if (size.value) mechanics.size = size.value;
-        if (walk.value) mechanics.walk = walk.valueAsNumber;
-        if (swim.value) mechanics.swim = swim.valueAsNumber;
+        for (const [key, read] of Object.entries(speedInputs)) {
+            const value = read();
+            if (value != null) mechanics[key] = value;
+        }
         for (const [key, input] of Object.entries(bonuses)) {
             if (input.value) mechanics.bonuses[key] = input.valueAsNumber;
         }
@@ -290,9 +308,10 @@ function edit(previous) {
         return box;
     }
     for (const child of previous?.article.subraces || []) addChild(child);
+    const textOfParent = () => $('base').querySelector('textarea[data-traits]').value;
     $('add-child').onclick = () => {
         if (children.size >= 24) return notice('В одной статье можно сохранить до 24 подвидов.');
-        addChild({}).querySelector('input').focus();
+        addChild({traits: textOfParent()}).querySelector('input').focus();
     };
     editing = {previous, read: () => ({...base(), subraces:[...children.values()].map(read => read())})};
     $('base').querySelector('input').focus();

@@ -115,3 +115,23 @@ async def test_only_one_writer_can_save_the_same_version(independent_sessions):
         async with sessions() as observer:
             stored = await crud.get_character(observer, sheet.id, owner.id)
             assert (stored.hp, stored.version) == (winner.hp, 2)
+
+
+async def test_stale_legacy_update_cannot_split_a_calculation(independent_sessions):
+    from app.calculation import Build
+
+    sessions, tag, _ = independent_sessions
+    async with sessions.begin() as setup:
+        owner = models.User(username=tag, email=f"{tag}@example.org", hashed_password="unused")
+        sheet = models.Character(name=tag, owner=owner)
+        setup.add(sheet)
+    async with sessions() as first, sessions() as second:
+        before = await crud.get_character(first, sheet.id, owner.id)
+        stale = await crud.get_character(second, sheet.id, owner.id)
+        change = schemas.CharacterUpdate(version=1, build=Build(base={"walk": 35}))
+        result = await crud.update_character(first, before, change)
+        assert result.calculation["values"]["walk"]["effective"] == result.speed == 35
+        assert await crud.update_character(second, stale, schemas.CharacterUpdate(speed=20)) is None
+        hp = await crud.update_character(second, stale, schemas.CharacterUpdate(hp=12))
+        assert (hp.hp, hp.speed, hp.version) == (12, 35, 3)
+        assert hp.calculation == result.calculation

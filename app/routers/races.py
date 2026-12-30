@@ -4,8 +4,8 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import case, func, or_, select, update
 
 from ..auth import ActiveUser
-from ..crud import get_race_revision
 from ..database import Session
+from ..library import get_race_revision
 from ..models import Race, RaceRevision
 from ..races import RaceArticle, RaceSummary, RaceView, view
 

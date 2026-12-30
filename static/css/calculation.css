@@ -1,0 +1,45 @@
+.calculation, #effect-dialog { font: 14px/1.45 system-ui, sans-serif }
+.calculation { width: 800px; margin: 0 auto; color: #eeeefa }
+.movement, .effect-head, .effect-row { display: flex; align-items: center; gap: 12px }
+.movement { justify-content: space-between; padding: 9px 14px; border: 1px solid #494968; border-radius: 9px; background: #232640 }
+.movement label { display: flex; gap: 6px; align-items: center }
+.movement input { width: 42px; text-align:center; font: inherit; background: #15182f; border: 1px solid #515572; color: #fff1d2; border-radius: 5px; padding: 4px }
+#race-traits { margin: 12px auto; padding: 10px 16px; background: #292e50; border-radius: 6px }
+#race-traits summary { cursor:pointer; color: #ffde9a }
+#race-traits .prose, #preview { white-space: pre-wrap; overflow-wrap: anywhere }
+#race-traits a { color: #f0cd89 }
+#preview { position: fixed; z-index: 4; width: min(390px,95vw); max-height: 36vh; background:#fff8e9; color:#272637; padding: 14px; border-radius: 10px; pointer-events: none; overflow:auto }
+#effect-dialog { margin: auto; padding: 16px 26px 26px; width: min(870px,92vw); max-height: 90vh; border: none; border-radius: 14px; background:#faf8f3; color:#26283d }
+#effect-dialog::backdrop { background:#0e1028cf }
+.effect-head { justify-content: space-between; position: sticky; top: -16px; padding: 12px 0; background:#faf8f3 }
+#effect-dialog h2, #effect-dialog h3 { font: 26px Georgia, serif; margin: 0 }
+#effect-dialog h3 { font-size: 21px; margin: 18px 0 10px }
+#effect-dialog p { margin: 0 0 12px; color:#5f5e73 }
+#effect-dialog table { border-collapse: collapse; width:100%; text-align:left }
+#effect-dialog td, #effect-dialog th { border-bottom:1px solid #e0dad1; padding: 5px 8px }
+#effect-dialog th { font-size:12px; color:#7b3046 }
+#effect-dialog td:last-child { overflow-wrap:anywhere; width: 40%; font-size: 13px }
+#effect-dialog button, #effect-dialog input, #effect-dialog select { padding: 6px 9px; font:inherit; border:1px solid #c9c4bd; border-radius: 6px }
+#effect-dialog input[type=number] { width: 65px }
+#effect-dialog button { background: #81354b; color:white; cursor:pointer }
+#effect-dialog #close-effects { background: #252741 }
+.effect-row { padding: 6px 0; overflow-wrap:anywhere }
+.effect-row button { margin-left:auto }
+#effect-form { margin-top: 15px; display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+#effect-targets { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; width:100%; border:1px solid #d5cbbd; border-radius: 6px }
+#build-warning { color:#ffdd97 }
+#build-error { color:#ffaebe }
+#effect-error { color:#9d2440; position: sticky; bottom:0; background:#faf8f3 }
+#effect-error:not(:empty), #build-error:not(:empty) { padding: 8px }
+@media print { header, .movement button { display:none } }
+#effect-dialog { box-sizing: border-box; scrollbar-gutter: stable; scroll-padding: 68px 0 15px }
+#effect-dialog td:nth-child(5) { color: #773049; font-size: 16px; font-weight: 700 }
+#effect-dialog input[type=number] { box-sizing: border-box; width: 78px }
+#effect-dialog input[type=checkbox] { accent-color: #81354b }
+#effect-dialog button:hover { filter: brightness(1.16) }
+#effect-dialog td input, #effect-dialog th { font-variant-numeric: tabular-nums }
+#effect-dialog tbody tr:nth-child(7), #effect-dialog tbody tr:nth-child(11) { border-top: 2px solid #c8b796 }
+#effect-dialog td, #effect-dialog th { padding-block: 4px }
+#effect-dialog [readonly], .sheet-field[title][readonly] { cursor: help }
+#effect-dialog td a, #effect-dialog td span { display:block }
+#effect-dialog td a { color:#803952; text-decoration: underline dotted; text-underline-offset:3px }

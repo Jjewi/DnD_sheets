@@ -210,3 +210,89 @@ async def test_article_links_and_empty_sections(page, client, account):
     await expect(page.locator("#reader .prose b")).to_have_count(0)
     await link.hover()
     await expect(page.locator("#preview")).to_contain_text("Боблины")
+
+
+async def test_live_effects_and_source_breakdown(page, account, client):
+    (await client.post("/users/register", json=account)).raise_for_status()
+    await login_from_page(page, account)
+    await page.click("#create-character")
+    await page.fill("#char-name", "Тристан")
+    await page.fill("#strength", "21")
+    await page.click("#show-effects")
+    await expect(page.locator("#base-strength")).to_have_value("21")
+    await page.fill("#effect-name", "Перчатки")
+    await page.select_option("#effect-op", "OVERRIDE")
+    await page.fill("#effect-value", "19")
+    await page.check('#effect-targets [value="strength"]')
+    await page.click("#effect-form button")
+    await expect(page.locator("#row-strength")).to_contain_text("Перчатки")
+    await expect(page.locator("#strength")).to_have_value("19")
+    await expect(page.locator("#strength-mod")).to_have_text("4")
+    await expect(page.locator("#effect-list")).to_contain_text("Перчатки")
+    await page.fill("#manual-strength", "2")
+    await page.press("#manual-strength", "Tab")
+    await expect(page.locator("#row-strength td").nth(3)).to_have_text("23")
+    await page.click("#close-effects")
+    await page.click("#save-btn")
+    await page.locator(".character-card").click()
+    await expect(page.locator("#strength")).to_have_value("19")
+    await page.click("#show-effects")
+    await page.get_by_role("checkbox", name="Перчатки").uncheck()
+    await expect(page.locator("#strength")).to_have_value("23")
+    await expect(page.locator("#strength-mod")).to_have_text("6")
+    await page.fill("#effect-name", "Петля")
+    await page.select_option("#effect-op", "EQUAL")
+    await page.select_option("#effect-ref", "walk")
+    await page.check('#effect-targets [value="walk"]')
+    await page.click("#effect-form button")
+    await expect(page.locator("#effect-error")).to_contain_text("Цикл")
+    await expect(page.locator("#effect-list input")).to_have_count(1)
+    await page.click("#close-effects")
+    await page.click("#save-btn")
+    await page.locator(".character-card").click()
+    await expect(page.locator("#strength")).to_have_value("23")
+
+
+async def test_live_speed_dependency_and_manual_delta(page, account, player):
+    (
+        await player.post(
+            "/library/races",
+            json={
+                "name": "Моряк",
+                "traits": "Волны <b>зовут</b>",
+                "mechanics": {
+                    "walk": 35,
+                    "climb": 10,
+                    "fly": 15,
+                    "swim": "walk",
+                    "bonuses": {"dexterity": 2},
+                },
+            },
+        )
+    ).raise_for_status()
+    await login_from_page(page, account)
+    await page.click("#create-character")
+    await page.fill("#char-name", "Дора")
+    await page.fill("#dexterity", "14")
+    await page.fill("#features-traits", "Личная заметка")
+    await page.click("#pick-race")
+    library = page.frame_locator("#race-dialog iframe")
+    await library.locator("#results button").click()
+    await library.get_by_text("Выбрать расу").click()
+    await expect(page.locator("#dexterity")).to_have_value("16")
+    await page.click("#race-traits summary")
+    await expect(page.locator("#traits-content")).to_have_text("Волны <b>зовут</b>")
+    await expect(page.locator("#traits-content b")).to_have_count(0)
+    await page.fill("#speed", "40")
+    await expect(page.locator("#swim")).to_have_value("40")
+    await expect(page.locator("#fly")).to_have_value("15")
+    await expect(page.locator("#climb")).to_have_value("10")
+    await page.fill("#dexterity", "18")
+    await page.click("#save-btn")
+    await page.locator(".character-card").click()
+    await expect(page.locator("#dexterity")).to_have_value("18")
+    await page.click("#clear-race")
+    await expect(page.locator("#dexterity")).to_have_value("16")
+    await expect(page.locator("#speed")).to_have_value("35")
+    await expect(page.locator("#swim")).to_have_value("0")
+    await expect(page.locator("#features-traits")).to_have_value("Личная заметка")
