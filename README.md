@@ -124,7 +124,8 @@ PUT без версии принимается и тоже увеличивае�
 ```
 app/
 ├── routers/       # users, characters endpoints
-├── rules/         # levels, ability modifiers and skills
+├── rules/         # levels, ability modifiers, skills and choice availability
+├── rule_profiles.py  # personal and session rule profiles (domain models only)
 ├── models.py      # SQLAlchemy models
 ├── schemas.py     # Pydantic schemas
 ├── crud.py        # database operations
@@ -182,7 +183,7 @@ pytest tests/test_rules.py --no-cov # только правила, без БД �
 ### Мутационные тесты и Hypothesis
 
 `./tests/mutate.sh` устанавливает группу mutation через uv и запускает mutmut
-под Linux. Нужны только тесты из `tests/test_rules.py`. Профиль отключает
+под Linux. Нужны тесты из `tests/test_rules.py` и `tests/test_rule_profiles.py`. Профиль отключает
 общий conftest и запускает pytest в копии проекта без PostgreSQL и Chromium.
 Скрипт завершится ошибкой, если нет мутаций или хотя бы одна осталась
 необнаруженной. Посмотреть конкретную замену можно командой

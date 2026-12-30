@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import case, func, or_, select, update
 
 from ..auth import ActiveUser
+from ..crud import get_race_revision
 from ..database import Session
 from ..models import Race, RaceRevision
 from ..races import RaceArticle, RaceSummary, RaceView, view
@@ -54,15 +55,7 @@ async def catalog(
 async def read(
     race_id: RaceId, db: Session, user: ActiveUser, version: Version | None = None
 ) -> RaceView:
-    revision = await db.scalar(
-        select(RaceRevision)
-        .join(Race)
-        .where(
-            Race.id == race_id,
-            Race.owner_id == user.id,
-            RaceRevision.version == (Race.version if version is None else version),
-        )
-    )
+    revision = await get_race_revision(db, owner_id=user.id, race_id=race_id, version=version)
     if revision is None:
         raise HTTPException(404, "Раса или версия не найдена")
     return view(race_id, revision.version, RaceArticle.model_validate(revision.article))

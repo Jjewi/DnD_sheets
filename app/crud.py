@@ -1,8 +1,12 @@
+from uuid import UUID
+
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import models, schemas
+from .races import RaceArticle
+from .rule_profiles import LibraryRef
 
 
 async def get_user_by_username(db: AsyncSession, username: str):
@@ -80,3 +84,38 @@ async def update_character(
 async def delete_character(db: AsyncSession, character: models.Character) -> None:
     await db.delete(character)
     await db.commit()
+
+
+async def get_race_revision(
+    db: AsyncSession, *, owner_id: int, race_id: int, version: int | None
+) -> models.RaceRevision | None:
+    race, revision = models.Race, models.RaceRevision
+    return await db.scalar(
+        select(revision)
+        .join(race)
+        .where(
+            race.id == race_id,
+            race.owner_id == owner_id,
+            revision.version == (race.version if version is None else version),
+        )
+    )
+
+
+async def get_race_ref(
+    db: AsyncSession, *, owner_id: int, race_id: int, version: int, subrace_id: UUID | None = None
+) -> LibraryRef | None:
+    """Pin one choice from the authenticated owner's library, never the whole article."""
+    revision = await get_race_revision(db, owner_id=owner_id, race_id=race_id, version=version)
+    if revision is None:
+        return None
+    article = RaceArticle.model_validate(revision.article)
+    if subrace_id is not None and not any(sub.id == subrace_id for sub in article.subraces):
+        return None
+    return LibraryRef(
+        owner_id=owner_id,
+        edition=article.edition,
+        category="race" if subrace_id is None else "subrace",
+        article_id=race_id,
+        version=revision.version,
+        variant_id=subrace_id,
+    )

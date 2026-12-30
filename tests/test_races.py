@@ -81,3 +81,56 @@ async def test_reject_invalid_article(player):
     ):
         assert (await player.post(CATALOG, json={"name": "Лея"} | invalid)).status_code == 422
     assert (await player.get(CATALOG)).json() == []
+
+
+async def test_profile_reference_checks_owner_revision_and_exact_subrace(player, connection):
+    from uuid import UUID
+
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.crud import get_race_ref
+    from app.models import Race
+    from app.rule_profiles import LibraryRef, RuleProfile, SourceLimits
+    from app.rules.availability import can_choose
+
+    article = {
+        "name": "Боблин",
+        "source": "PHB",
+        "subraces": [{"name": "Морской"}, {"name": "Лесной"}],
+    }
+    first = (await player.post(CATALOG, json=article)).json()
+    race_id = first["id"]
+    owner = await connection.scalar(select(Race.owner_id).where(Race.id == race_id))
+    other_player = owner + 1
+    sea, forest = (UUID(sub["id"]) for sub in first["article"]["subraces"])
+    updated = await player.put(f"{CATALOG}/{race_id}?version=1", json={"name": "Боблин"})
+    assert updated.status_code == 200
+    async with AsyncSession(connection, join_transaction_mode="create_savepoint") as db:
+
+        async def ref(subrace_id=None, version=1, user=owner):
+            return await get_race_ref(
+                db, owner_id=user, race_id=race_id, version=version, subrace_id=subrace_id
+            )
+
+        assert await ref(sea, user=other_player) is None
+        assert await ref(sea, version=2) is None
+        assert await ref(version=3) is None
+        choice = await ref(sea)
+        assert choice == LibraryRef(
+            edition="5e14",
+            category="subrace",
+            version=1,
+            owner_id=owner,
+            article_id=race_id,
+            variant_id=sea,
+        )
+        rules = RuleProfile(
+            owner_id=owner,
+            edition="5e14",
+            limits=SourceLimits(books={"PHB"}),
+            shared_choices=[choice],
+        )
+        assert can_choose(rules, choice, player_id=other_player)
+        assert not can_choose(rules, await ref(forest), player_id=other_player)
+        assert not can_choose(rules, await ref(), player_id=other_player)
